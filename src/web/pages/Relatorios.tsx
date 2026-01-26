@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useApp } from '../lib/context';
-import { formatCurrency, getDateMonthYear, parseDate } from '../lib/store';
+import { formatCurrency, getDateMonthYear, parseDate, parseBRL } from '../lib/store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -29,35 +29,42 @@ export const Relatorios = () => {
   const [selectedYear, setSelectedYear] = useState(currentYear.toString());
 
   // Fluxo de caixa por mês
+  // SALDO = ENTRADAS - IMPOSTOS_PAGOS - DESPESAS_PAGAS
+  // Impostos: SOMENTE PAGOS (dataPagamento preenchida), agrupados por data_pagamento
+  // Despesas: SOMENTE PAGAS (status='Pago'), agrupadas por data
   const fluxoCaixaMensal = useMemo(() => {
     const year = parseInt(selectedYear);
     
     return months.map(m => {
       const month = parseInt(m.value);
       
+      // Entradas: campo valor por data
       const entradas = data.entradas
         .filter(e => {
           const d = getDateMonthYear(e.data);
           return d && d.month === month && d.year === year;
         })
-        .reduce((sum, e) => sum + e.valor, 0);
+        .reduce((sum, e) => sum + parseBRL(e.valor), 0);
       
+      // Despesas: SOMENTE PAGAS (status='Pago'), agrupadas por data
       const despesas = data.despesas
         .filter(d => {
+          if (d.status !== 'Pago') return false;
           const dt = getDateMonthYear(d.data);
           return dt && dt.month === month && dt.year === year;
         })
-        .reduce((sum, d) => sum + d.valor, 0);
+        .reduce((sum, d) => sum + parseBRL(d.valor), 0);
       
+      // Impostos: SOMENTE PAGOS (dataPagamento preenchida), agrupados por dataPagamento
       const impostos = data.impostos
         .filter(i => {
           if (!i.dataPagamento) return false;
           const d = getDateMonthYear(i.dataPagamento);
           return d && d.month === month && d.year === year;
         })
-        .reduce((sum, i) => sum + i.valor, 0);
+        .reduce((sum, i) => sum + parseBRL(i.valor), 0);
       
-      const saldo = entradas - despesas - impostos;
+      const saldo = entradas - impostos - despesas;
       
       return {
         mes: m.label,
@@ -81,7 +88,7 @@ export const Relatorios = () => {
     );
   }, [fluxoCaixaMensal]);
 
-  // Top despesas por categoria
+  // Top despesas por categoria (considera todas as despesas do ano para visão geral)
   const despesasPorCategoria = useMemo(() => {
     const year = parseInt(selectedYear);
     const map = new Map<string, number>();
@@ -93,7 +100,7 @@ export const Relatorios = () => {
       })
       .forEach(d => {
         const categoria = data.categorias.find(c => c.id === d.categoriaId)?.nome || 'Sem categoria';
-        map.set(categoria, (map.get(categoria) || 0) + d.valor);
+        map.set(categoria, (map.get(categoria) || 0) + parseBRL(d.valor));
       });
     
     return Array.from(map.entries())
@@ -116,13 +123,14 @@ export const Relatorios = () => {
       }
       
       const entry = map.get(i.tipo)!;
+      const valorNum = parseBRL(i.valor);
       
       if (venc && venc.year === year) {
-        entry.competencia += i.valor;
+        entry.competencia += valorNum;
       }
       
       if (pag && pag.year === year) {
-        entry.pago += i.valor;
+        entry.pago += valorNum;
       }
     });
     
