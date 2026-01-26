@@ -127,13 +127,14 @@ export const generateId = (): string => {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 };
 
-// Funções de formatação
-export const formatCurrency = (value: number): string => {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  }).format(value);
-};
+// Importa funções de moeda do utilitário centralizado
+import { parseBRL, formatBRL, maskBRL } from '../../utils/money';
+
+// Re-exporta para manter compatibilidade com imports existentes
+export { parseBRL, formatBRL, maskBRL };
+
+// Funções de formatação (mantém formatCurrency como alias para formatBRL)
+export const formatCurrency = formatBRL;
 
 export const formatDate = (date: Date): string => {
   const day = date.getDate().toString().padStart(2, '0');
@@ -207,20 +208,9 @@ export const getAlertStatus = (vencimentoStr: string): { text: string; color: st
   return null;
 };
 
-// Máscara de moeda
-export const parseCurrency = (value: string): number => {
-  const cleaned = value.replace(/[^\d,.-]/g, '').replace(',', '.');
-  return parseFloat(cleaned) || 0;
-};
-
-export const maskCurrency = (value: string): string => {
-  const num = value.replace(/\D/g, '');
-  const formatted = (parseInt(num || '0', 10) / 100).toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-  return `R$ ${formatted}`;
-};
+// Máscara de moeda - usa funções centralizadas
+export const parseCurrency = parseBRL;
+export const maskCurrency = maskBRL;
 
 // Máscara de data
 export const maskDate = (value: string): string => {
